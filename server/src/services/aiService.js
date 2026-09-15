@@ -16,14 +16,20 @@ Category: "${category}"
 
 Return ONLY a valid JSON array of strings, with no markdown formatting, backticks, or extra text. Example: ["Subtask 1", "Subtask 2", "Subtask 3"]`;
 
+      console.log(`🤖 [GEMINI AI] Requesting subtasks for task: "${cleanTitle}"...`);
+
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.2, maxOutputTokens: 250 },
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.2,
+              maxOutputTokens: 1000,
+            },
           }),
         }
       );
@@ -36,12 +42,16 @@ Return ONLY a valid JSON array of strings, with no markdown formatting, backtick
           const sanitized = rawText.replace(/```json|```/g, "").trim();
           const parsed = JSON.parse(sanitized);
           if (Array.isArray(parsed) && parsed.length > 0) {
+            console.log(`✨ [GEMINI AI] Successfully decomposed task into ${parsed.length} subtasks using live Gemini 2.5 Flash!`);
             return parsed.map((item) => ({
               title: typeof item === "string" ? item.trim() : String(item.title || item),
               completed: false,
             }));
           }
         }
+      } else {
+        const errData = await response.json().catch(() => ({}));
+        console.warn("⚠️ [GEMINI AI] Response error:", response.status, errData?.error?.message);
       }
     } catch (err) {
       console.warn("Gemini API call failed, falling back to smart contextual engine:", err.message);
